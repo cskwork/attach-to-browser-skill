@@ -1,78 +1,79 @@
 ---
-name: playwright-agent-cli-attach
-description: Use when the user wants Playwright Agent CLI to attach to an existing logged-in Chrome or Edge browser session and automate current tabs.
+name: attaching-to-browser
+description: Use when automating a user's existing, already-logged-in Chrome or Edge session with Playwright CLI (`playwright-cli attach`) instead of launching a fresh browser. Covers attaching by channel, CDP endpoint, server endpoint, or browser extension; driving existing tabs; and operating the attached session safely. Use when the user wants to reuse real cookies, SSO, or 2FA sessions, mentions `playwright-cli`, CDP attach, `chrome://inspect` remote debugging, or "attach to my open/logged-in browser".
 ---
 
-# Playwright Agent CLI Attach
+# Attaching to a Browser
 
-Use this skill when browser work must happen in the user's real logged-in browser session.
+Use this skill when browser automation must run inside the user's real, already-logged-in
+browser session — reusing their cookies, SSO, and 2FA — rather than a fresh automated browser.
 
-Official source:
+The tool is **Playwright CLI** (`playwright-cli`), a token-efficient CLI for coding agents.
+Its `attach` command connects to a browser the user already controls.
 
-https://playwright.dev/agent-cli/commands/attach
-
-## Verified Command
-
-```bash
-playwright-cli attach --cdp=chrome --session korea
-```
-
-Then run commands through that session:
+## Install
 
 ```bash
-playwright-cli --s=korea tab-list
-playwright-cli --s=korea snapshot
-playwright-cli --s=korea goto https://www.wishket.com/project/
+npm install -g @playwright/cli@latest
 ```
 
-## Browser Setup
+The binary is `playwright-cli` (invoke it directly, not via `npx`).
 
-In Chrome:
+## Choose an attach method
+
+| Method | Command | When to use |
+|---|---|---|
+| Channel | `playwright-cli attach --cdp=chrome -s=<name>` | Default. The user's normally-launched Chrome/Edge with remote debugging enabled. |
+| CDP endpoint | `playwright-cli attach --cdp=http://localhost:9222 -s=<name>` | Browser started with `--remote-debugging-port=9222`. |
+| Server endpoint | `playwright-cli attach --endpoint=ws://localhost:3000 -s=<name>` | Connect to a running Playwright server. |
+| Extension | `playwright-cli attach --extension -s=<name>` | Playwright browser extension installed. Best for SSO/2FA; reuses the live profile. |
+
+Channel values for `--cdp=<channel>` / `--extension=<channel>`: `chrome`, `chrome-beta`,
+`chrome-dev`, `chrome-canary`, `msedge`, `msedge-beta`, `msedge-dev`, `msedge-canary`.
+
+Prefer **channel attach** unless the user's setup requires another method.
+
+## Browser setup (channel / CDP method)
+
+In the target Chrome or Edge:
 
 1. Open `chrome://inspect/#remote-debugging`.
-2. Turn on `Allow remote debugging for this browser instance`.
-3. Keep the target logged-in browser open.
+2. Enable **Allow remote debugging for this browser instance**.
+3. Keep the logged-in browser open.
 
-## Attach Options
+The **extension** method needs the Playwright browser extension installed from the Chrome Web
+Store instead — no `chrome://inspect` step.
 
-Prefer channel attach:
+## Session flag
 
-```bash
-playwright-cli attach --cdp=chrome --session korea
-```
+Name the session once at attach, then reuse that name on every later command.
 
-Use endpoint attach only when Chrome was started with a classic CDP port:
-
-```bash
-playwright-cli attach --cdp=http://localhost:9222 --session korea
-```
-
-Use extension attach only when the Playwright browser extension is installed and the user asks for it:
+- Use `-s=<name>` (equals sign, **no space**). The long form `--session` does not exist.
+- Or set `PLAYWRIGHT_CLI_SESSION=<name>` once to skip repeating the flag.
 
 ```bash
-playwright-cli attach --extension --session korea
+playwright-cli attach --cdp=chrome -s=work
+playwright-cli -s=work tab-list
+playwright-cli -s=work snapshot
+playwright-cli -s=work goto https://example.com
 ```
 
-## Rules
+## Operating an attached session
 
-1. Do not ask for passwords, 2FA codes, payment data, or identity documents.
-2. The user logs in manually.
-3. Use `snapshot` before clicking or filling.
-4. Use `tab-list` and `tab-select` to work with existing tabs.
-5. Draft proposals/messages first.
-6. Never submit proposals, send messages, upload files, accept contracts, or change profiles without explicit approval for that exact target.
+1. `tab-list`, then `tab-select` to land on the correct existing tab.
+2. `snapshot` **before** any `click` / `fill` / `type` — never act on an unseen page.
+3. Drive the page: `click`, `fill`, `type`, `goto`, etc.
+4. Manage sessions when done: `list`, `close-all`, `kill-all`, `delete-data`.
 
-## Korean Freelance Flow
+Full command catalog: [reference/commands.md](reference/commands.md).
 
-1. Attach to Chrome.
-2. Use or open Korean sites:
-   - Wishket
-   - Kmong
-   - Soomgo
-   - OKKY
-   - Freelancer Korea
-   - Wanted Gigs or contract pages
-3. Filter for remote, part-time, fixed-scope backend/API/data/automation work.
-4. Record each lead in the repo tracker.
-5. Prepare Korean proposal text.
-6. Stop at submission until approved.
+## Safety rules
+
+These hold for every attached session, on any site.
+
+1. Never ask for passwords, 2FA codes, payment details, or identity documents. The user logs in manually.
+2. Run `snapshot` before every `click` or `fill`.
+3. Use `tab-list` / `tab-select` to work with existing tabs; do not blindly open new ones.
+4. Draft any outbound action (message, form submission, post) and show it first.
+5. Never submit, send, upload, purchase, accept, or change account/profile settings without explicit approval for that exact target.
+6. Prefer the least-privileged attach method, and close or `delete-data` the session when finished.

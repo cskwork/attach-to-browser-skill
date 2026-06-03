@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>attaching-to-browser — a Claude skill for Playwright CLI attach</title>
+  <meta name="description" content="A Claude Code Agent Skill that automates a user's real, already-logged-in Chrome or Edge session with Playwright CLI — reusing cookies, SSO, and 2FA, with safety rules built in." />
+  <meta name="theme-color" content="#0a0e1a" />
+  <meta property="og:title" content="attaching-to-browser" />
+  <meta property="og:description" content="Drive the user's real logged-in browser with Playwright CLI attach — safely. A Claude Code Agent Skill." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://cskwork.github.io/attach-to-browser-skill/" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="canonical" href="https://cskwork.github.io/attach-to-browser-skill/" />
+  <style>
+    :root {
+      --bg: #0a0e1a;
+      --surface: #121829;
+      --surface-2: #0e1422;
+      --text: #f3f6fc;
+      --muted: #c3ccdb;
+      --accent: #5eead4;
+      --accent-strong: #2dd4bf;
+      --on-accent: #04221d;
+      --border: rgba(255, 255, 255, 0.09);
+      --radius: 14px;
+      --maxw: 960px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: radial-gradient(1100px 600px at 80% -10%, #16233f 0%, var(--bg) 55%) no-repeat, var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); }
+    a:hover { color: var(--accent-strong); }
+    a:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .skip {
+      position: absolute; left: -999px; top: 0;
+      background: var(--accent); color: var(--on-accent);
+      padding: .6rem 1rem; border-radius: 0 0 var(--radius) 0; font-weight: 600; z-index: 10;
+    }
+    .skip:focus { left: 0; }
+    .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 1.25rem; }
+    header.site {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem .9rem;
+      padding: 1.1rem 0; border-bottom: 1px solid var(--border);
+    }
+    nav { display: flex; flex-wrap: wrap; }
+    nav a:first-child { margin-left: 0; }
+    .brand { font-weight: 700; letter-spacing: -.01em; }
+    .brand .dot { color: var(--accent); }
+    nav a { color: var(--muted); text-decoration: none; margin-left: 1.25rem; font-size: .95rem; }
+    nav a:hover { color: var(--text); }
+
+    .hero { padding: 4.5rem 0 3rem; }
+    .eyebrow {
+      display: inline-block; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase;
+      color: var(--accent); border: 1px solid var(--border); border-radius: 999px;
+      padding: .3rem .8rem; margin-bottom: 1.4rem;
+    }
+    h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 1rem; }
+    .lead { font-size: clamp(1.05rem, 2.5vw, 1.3rem); color: var(--muted); max-width: 38ch; margin: 0 0 2rem; }
+    .cta { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; gap: .5rem; text-decoration: none;
+      padding: .8rem 1.3rem; border-radius: var(--radius); font-weight: 700; font-size: 1rem;
+      transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+    .btn-primary { background: var(--accent-strong); color: var(--on-accent); font-weight: 700; }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(45, 212, 191, .28); color: var(--on-accent); }
+    .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { transform: translateY(-2px); border-color: var(--accent); color: var(--text); }
+
+    .install-line {
+      margin-top: 1.6rem; display: inline-flex; flex-wrap: wrap; gap: .6rem; align-items: center; max-width: 100%;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: .55rem .8rem; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .92rem;
+      word-break: break-all;
+    }
+    .install-line .prompt { color: var(--accent); }
+
+    section { padding: 3rem 0; border-top: 1px solid var(--border); }
+    h2 { font-size: clamp(1.5rem, 4vw, 2rem); letter-spacing: -.01em; margin: 0 0 .4rem; }
+    .section-sub { color: var(--muted); margin: 0 0 2rem; max-width: 56ch; }
+
+    .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 1.4rem; transition: transform .15s ease, border-color .15s ease;
+    }
+    .card:hover { transform: translateY(-3px); border-color: var(--accent); }
+    .card h3 { margin: 0 0 .4rem; font-size: 1.12rem; }
+    .card p { margin: 0; color: var(--muted); font-size: .96rem; }
+
+    pre, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+    pre {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 1.1rem 1.2rem; overflow-x: auto; font-size: .9rem; line-height: 1.7; margin: 0;
+    }
+    pre .c { color: var(--muted); }
+    :not(pre) > code {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
+      padding: .12em .4em; font-size: .9em;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: .94rem; }
+    th, td { text-align: left; padding: .7rem .8rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--text); font-weight: 700; }
+    td { color: var(--muted); }
+    td code { color: var(--text); }
+    .scroll-x { overflow-x: auto; }
+
+    ol.safety { margin: 0; padding-left: 1.2rem; }
+    ol.safety li { margin-bottom: .6rem; color: var(--muted); }
+    ol.safety li strong { color: var(--text); font-weight: 700; }
+
+    footer { border-top: 1px solid var(--border); padding: 2.5rem 0 3.5rem; color: var(--muted); font-size: .92rem; }
+    footer .links { display: flex; flex-wrap: wrap; gap: 1.2rem; margin-bottom: 1rem; }
+    footer a { text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { scroll-behavior: auto !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="wrap">
+    <header class="site">
+      <span class="brand">attaching-to-browser<span class="dot">.</span></span>
+      <nav aria-label="Primary">
+        <a href="#what">What it does</a>
+        <a href="#methods">Attach methods</a>
+        <a href="#start">Quick start</a>
+        <a href="#safety">Safety</a>
+        <a href="https://github.com/cskwork/attach-to-browser-skill">GitHub</a>
+      </nav>
+    </header>
+  </div>
+
+  <main id="main">
+    <div class="wrap">
+      <section class="hero" style="border-top: none;">
+        <span class="eyebrow">Claude Code Agent Skill</span>
+        <h1>Drive the user's <em>real</em> logged-in browser.</h1>
+        <p class="lead">A skill that automates an already signed-in Chrome or Edge session with Playwright CLI — reusing cookies, SSO, and 2FA, with safety rules built in.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://github.com/cskwork/attach-to-browser-skill">View on GitHub</a>
+          <a class="btn btn-ghost" href="#start">Quick start</a>
+        </div>
+        <div class="install-line"><span class="prompt">$</span> npm install -g @playwright/cli@latest</div>
+      </section>
+
+      <section id="what">
+        <h2>What it does</h2>
+        <p class="section-sub">Most automation opens a clean, signed-out browser. This skill attaches to the one the user already controls — so tasks behind a login just work.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Real session</h3>
+            <p>Attaches to the user's live browser with <code>playwright-cli attach</code>, reusing their cookies, SSO, and 2FA instead of a fresh login.</p>
+          </div>
+          <div class="card">
+            <h3>Safe by default</h3>
+            <p>The agent never types passwords or 2FA, snapshots before acting, and submits nothing without explicit per-target approval.</p>
+          </div>
+          <div class="card">
+            <h3>Four ways to attach</h3>
+            <p>Channel, CDP endpoint, Playwright server, or browser extension — pick whichever fits the user's setup.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="methods">
+        <h2 id="methods-heading">Attach methods</h2>
+        <p class="section-sub">Prefer channel attach unless the setup requires another method.</p>
+        <div class="scroll-x">
+          <table aria-labelledby="methods-heading">
+            <thead>
+              <tr><th scope="col">Method</th><th scope="col">Command</th><th scope="col">When to use</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Channel</td><td><code>attach --cdp=chrome -s=&lt;name&gt;</code></td><td>Default. Normally-launched Chrome/Edge with remote debugging on.</td></tr>
+              <tr><td>CDP endpoint</td><td><code>attach --cdp=http://localhost:9222 -s=&lt;name&gt;</code></td><td>Browser started with <code>--remote-debugging-port=9222</code>.</td></tr>
+              <tr><td>Server endpoint</td><td><code>attach --endpoint=ws://localhost:3000 -s=&lt;name&gt;</code></td><td>Connect to a running Playwright server.</td></tr>
+              <tr><td>Extension</td><td><code>attach --extension -s=&lt;name&gt;</code></td><td>Playwright extension installed. Best for SSO/2FA.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="start">
+        <h2>Quick start</h2>
+        <p class="section-sub">The session flag is <code>-s=&lt;name&gt;</code> (equals sign, no space). There is no <code>--session</code> long form.</p>
+        <pre><code><span class="c"># 1. In Chrome/Edge: open chrome://inspect/#remote-debugging and enable</span>
+<span class="c">#    "Allow remote debugging for this browser instance". Stay logged in.</span>
+
+<span class="c"># 2. Attach, naming the session</span>
+playwright-cli attach --cdp=chrome -s=work
+
+<span class="c"># 3. Operate the attached session — snapshot before you act</span>
+playwright-cli -s=work tab-list
+playwright-cli -s=work snapshot
+playwright-cli -s=work goto https://example.com</code></pre>
+      </section>
+
+      <section id="safety">
+        <h2>Safety model</h2>
+        <p class="section-sub">The skill instructs the agent to stay inside these limits on every site.</p>
+        <ol class="safety">
+          <li><strong>No credentials.</strong> Never ask for passwords, 2FA codes, payment details, or identity documents — the user logs in.</li>
+          <li><strong>Look before acting.</strong> Run <code>snapshot</code> before every <code>click</code> or <code>fill</code>.</li>
+          <li><strong>Draft first.</strong> Show outbound messages, posts, and form submissions before sending.</li>
+          <li><strong>Approval per target.</strong> Never submit, send, upload, purchase, accept, or change account settings without explicit approval for that exact target.</li>
+        </ol>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="links">
+        <a href="https://github.com/cskwork/attach-to-browser-skill">GitHub repository</a>
+        <a href="https://playwright.dev/agent-cli/commands/attach">Playwright CLI: attach</a>
+        <a href="https://code.claude.com/docs/en/skills">Claude Agent Skills</a>
+        <a href="https://github.com/cskwork/attach-to-browser-skill/blob/main/LICENSE">MIT License</a>
+      </div>
+      <div>Commands verified against the official Playwright CLI docs. Not affiliated with Microsoft or Anthropic.</div>
+    </div>
+  </footer>
+</body>
+</html>
