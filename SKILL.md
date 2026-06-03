@@ -67,6 +67,40 @@ playwright-cli -s=work goto https://example.com
 
 Full command catalog: [reference/commands.md](reference/commands.md).
 
+## Troubleshooting attach failures (Chrome 136+)
+
+`attach --cdp=chrome` can fail after a Chrome update even though the browser runs with remote debugging. Work through these in order.
+
+1. **`403 Forbidden` / `Connection rejected` / "Could not connect to chrome".** Chrome 136+ disables remote debugging on the DEFAULT user-data-dir until you opt in. In the target browser open `chrome://inspect/#remote-debugging` and enable **Allow remote debugging for this browser instance** (it shows `Server running at: 127.0.0.1:9222`). This is a user action — ask for it, never bypass it.
+
+2. **`Timeout ... exceeded` right after `<ws connecting>`.** The WebSocket upgrades but no CDP data flows because Chrome 111+ rejects DevTools WS connections whose origin is not allow-listed. Relaunch the browser with `--remote-allow-origins=*` (quote it so the shell does not glob `*`). You cannot add this flag to an already-running instance.
+
+3. **`--cdp=chrome` still fails / connects to a bare path.** Channel attach resolves the default profile's `DevToolsActivePort` to the bare `ws://host:9222/devtools/browser` (no GUID), which modern Chrome rejects. Pass the EXPLICIT endpoint instead:
+
+   ```bash
+   WS=$(curl -s -m5 http://127.0.0.1:9222/json/version | sed -n 's/.*"webSocketDebuggerUrl": *"\([^"]*\)".*/\1/p')
+   # if /json/version is 404 (HTTP discovery is off on the default profile — this is NORMAL),
+   # build it from line 2 of the profile's DevToolsActivePort file, e.g. on macOS:
+   #   ws://127.0.0.1:9222$(sed -n '2p' "$HOME/Library/Application Support/Google/Chrome/DevToolsActivePort")
+   playwright-cli attach --cdp="$WS" -s=<name>
+   ```
+
+4. **Deterministic fallback — dedicated debug profile.** When you cannot toggle/relaunch the user's main browser, start a separate instance with its OWN `--user-data-dir` on a FREE port. A non-default profile is not gated by Chrome 136+, so CDP and `/json` work normally. Note: a fresh profile is NOT logged in, so the user must sign in once.
+
+   ```bash
+   open -na "Google Chrome" --args \
+     --remote-debugging-port=9333 "--remote-allow-origins=*" \
+     --user-data-dir="$HOME/.chrome-debug-profile" --no-first-run
+   WS=$(curl -s -m5 http://127.0.0.1:9333/json/version | sed -n 's/.*"webSocketDebuggerUrl": *"\([^"]*\)".*/\1/p')
+   playwright-cli attach --cdp="$WS" -s=<name>
+   ```
+
+   On macOS use `open -na` (launchd-owned) so the browser survives the calling shell; a plain `nohup ... &` child can be reaped when the command returns. On Linux/Windows launch the browser binary directly with the same flags.
+
+Quick diagnosis:
+- `curl -s http://127.0.0.1:9222/json/version` → JSON with `webSocketDebuggerUrl` = healthy; `404` = HTTP discovery off (default profile) but the WS may still work after step 1.
+- A WS-upgrade probe that TIMES OUT (no 403) means the toggle now allows the upgrade and you are hitting the origin/endpoint issue (steps 2-3), not the gate (step 1).
+
 ## Safety rules
 
 These hold for every attached session, on any site.
