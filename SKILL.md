@@ -1,6 +1,6 @@
 ---
 name: attaching-to-browser
-description: Use when automating a user's existing, already-logged-in Chrome or Edge session with Playwright CLI (`playwright-cli attach`) instead of launching a fresh browser. Covers attaching by channel, CDP endpoint, server endpoint, or browser extension; driving existing tabs; and operating the attached session safely. Use when the user wants to reuse real cookies, SSO, or 2FA sessions, mentions `playwright-cli`, CDP attach, `chrome://inspect` remote debugging, or "attach to my open/logged-in browser".
+description: Use when automating the user's already-logged-in Chrome or Edge session with Playwright CLI (`playwright-cli attach`) instead of a fresh browser, to reuse their cookies, SSO, or 2FA. Triggers on `playwright-cli`, CDP attach, or "attach to my open/logged-in browser".
 ---
 
 # Attaching to a Browser
