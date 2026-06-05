@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>attaching-to-browser — a Claude skill for Playwright CLI attach</title>
   <meta name="description" content="A Claude Code Agent Skill that automates a user's real, already-logged-in Chrome or Edge session with Playwright CLI — reusing cookies, SSO, and 2FA, with safety rules built in." />
-  <meta name="theme-color" content="#0a0e1a" />
+  <meta name="theme-color" content="#070b16" />
   <meta property="og:title" content="attaching-to-browser" />
   <meta property="og:description" content="Drive the user's real logged-in browser with Playwright CLI attach — safely. A Claude Code Agent Skill." />
   <meta property="og:type" content="website" />
@@ -14,210 +14,353 @@
   <link rel="canonical" href="https://cskwork.github.io/attach-to-browser-skill/" />
   <style>
     :root {
-      --bg: #0a0e1a;
-      --surface: #121829;
-      --surface-2: #0e1422;
+      --bg: #070b16;
       --text: #f3f6fc;
-      --muted: #c3ccdb;
+      --muted: #b9c3d6;
       --accent: #5eead4;
       --accent-strong: #2dd4bf;
       --on-accent: #04221d;
-      --border: rgba(255, 255, 255, 0.09);
-      --radius: 14px;
-      --maxw: 960px;
+
+      /* glass tokens */
+      --glass: rgba(255, 255, 255, 0.055);
+      --glass-strong: rgba(255, 255, 255, 0.085);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --glass-highlight: rgba(255, 255, 255, 0.22);
+      --blur: blur(18px) saturate(150%);
+      --shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.65);
+
+      --radius: 16px;
+      --maxw: 980px;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      background: radial-gradient(1100px 600px at 80% -10%, #16233f 0%, var(--bg) 55%) no-repeat, var(--bg);
+      min-height: 100vh;
       color: var(--text);
+      background: var(--bg);
       font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      line-height: 1.6;
+      line-height: 1.65;
       -webkit-font-smoothing: antialiased;
+      position: relative;
+      overflow-x: hidden;
     }
+    /* glassmorphism backdrop: soft colour blobs behind the frosted panels */
+    body::before, body::after {
+      content: ""; position: fixed; z-index: -1; border-radius: 50%;
+      filter: blur(90px); opacity: .55; pointer-events: none;
+    }
+    body::before {
+      width: 60vw; height: 60vw; max-width: 720px; max-height: 720px;
+      top: -16vw; right: -10vw;
+      background: radial-gradient(circle at 30% 30%, #2dd4bf 0%, rgba(45,212,191,0) 70%),
+                  radial-gradient(circle at 70% 60%, #6366f1 0%, rgba(99,102,241,0) 70%);
+    }
+    body::after {
+      width: 55vw; height: 55vw; max-width: 640px; max-height: 640px;
+      bottom: -18vw; left: -12vw;
+      background: radial-gradient(circle at 40% 40%, #8b5cf6 0%, rgba(139,92,246,0) 70%),
+                  radial-gradient(circle at 60% 70%, #0ea5e9 0%, rgba(14,165,233,0) 70%);
+    }
+
     a { color: var(--accent); }
     a:hover { color: var(--accent-strong); }
-    a:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    a:focus-visible, .btn:focus-visible, .lang-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
     .skip {
       position: absolute; left: -999px; top: 0;
       background: var(--accent); color: var(--on-accent);
-      padding: .6rem 1rem; border-radius: 0 0 var(--radius) 0; font-weight: 600; z-index: 10;
+      padding: .6rem 1rem; border-radius: 0 0 var(--radius) 0; font-weight: 600; z-index: 20;
     }
     .skip:focus { left: 0; }
     .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 1.25rem; }
+
+    /* sticky frosted header */
+    .header-shell { position: sticky; top: 0; z-index: 15; }
     header.site {
-      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem .9rem;
-      padding: 1.1rem 0; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem 1rem;
+      padding: .85rem 1.1rem; margin-top: .9rem;
+      background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border); border-radius: var(--radius);
+      box-shadow: var(--shadow), inset 0 1px 0 var(--glass-highlight);
     }
-    nav { display: flex; flex-wrap: wrap; }
-    nav a:first-child { margin-left: 0; }
     .brand { font-weight: 700; letter-spacing: -.01em; }
     .brand .dot { color: var(--accent); }
-    nav a { color: var(--muted); text-decoration: none; margin-left: 1.25rem; font-size: .95rem; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .25rem; }
+    nav a { color: var(--muted); text-decoration: none; margin-left: 1.1rem; font-size: .94rem; }
+    nav a:first-child { margin-left: 0; }
     nav a:hover { color: var(--text); }
+
+    /* language toggle — segmented glass control */
+    .lang-toggle {
+      display: inline-flex; margin-left: 1.1rem; padding: 3px; gap: 2px;
+      background: rgba(0,0,0,.25); border: 1px solid var(--glass-border); border-radius: 999px;
+    }
+    .lang-btn {
+      appearance: none; cursor: pointer; border: 0; background: transparent;
+      color: var(--muted); font: inherit; font-size: .82rem; font-weight: 600;
+      padding: .3rem .72rem; border-radius: 999px; transition: color .15s ease, background .2s ease;
+    }
+    .lang-btn:hover { color: var(--text); }
+    .lang-btn[aria-pressed="true"] {
+      background: var(--accent-strong); color: var(--on-accent);
+      box-shadow: 0 4px 14px rgba(45,212,191,.35);
+    }
 
     .hero { padding: 4.5rem 0 3rem; }
     .eyebrow {
-      display: inline-block; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase;
-      color: var(--accent); border: 1px solid var(--border); border-radius: 999px;
-      padding: .3rem .8rem; margin-bottom: 1.4rem;
+      display: inline-block; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase;
+      color: var(--accent); background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border); border-radius: 999px;
+      padding: .35rem .85rem; margin-bottom: 1.4rem;
     }
-    h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 1rem; }
-    .lead { font-size: clamp(1.05rem, 2.5vw, 1.3rem); color: var(--muted); max-width: 38ch; margin: 0 0 2rem; }
+    h1 { font-size: clamp(2.2rem, 6vw, 3.5rem); line-height: 1.07; letter-spacing: -.02em; margin: 0 0 1rem; }
+    h1 em { font-style: normal; background: linear-gradient(120deg, var(--accent) 0%, #818cf8 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { font-size: clamp(1.05rem, 2.5vw, 1.3rem); color: var(--muted); max-width: 46ch; margin: 0 0 2rem; }
     .cta { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; }
     .btn {
       display: inline-flex; align-items: center; gap: .5rem; text-decoration: none;
-      padding: .8rem 1.3rem; border-radius: var(--radius); font-weight: 700; font-size: 1rem;
-      transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+      padding: .82rem 1.35rem; border-radius: var(--radius); font-weight: 700; font-size: 1rem;
+      transition: transform .15s ease, box-shadow .15s ease, background .15s ease, border-color .15s ease;
     }
-    .btn-primary { background: var(--accent-strong); color: var(--on-accent); font-weight: 700; }
-    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(45, 212, 191, .28); color: var(--on-accent); }
-    .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-primary { background: var(--accent-strong); color: var(--on-accent); box-shadow: 0 10px 26px rgba(45,212,191,.28); }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 16px 34px rgba(45,212,191,.4); color: var(--on-accent); }
+    .btn-ghost {
+      background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+      color: var(--text); border: 1px solid var(--glass-border);
+    }
     .btn-ghost:hover { transform: translateY(-2px); border-color: var(--accent); color: var(--text); }
 
     .install-line {
-      margin-top: 1.6rem; display: inline-flex; flex-wrap: wrap; gap: .6rem; align-items: center; max-width: 100%;
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
-      padding: .55rem .8rem; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .92rem;
+      margin-top: 1.7rem; display: inline-flex; flex-wrap: wrap; gap: .6rem; align-items: center; max-width: 100%;
+      background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border); border-radius: 12px;
+      box-shadow: inset 0 1px 0 var(--glass-highlight);
+      padding: .6rem .85rem; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .92rem;
       word-break: break-all;
     }
     .install-line .prompt { color: var(--accent); }
 
-    section { padding: 3rem 0; border-top: 1px solid var(--border); }
-    h2 { font-size: clamp(1.5rem, 4vw, 2rem); letter-spacing: -.01em; margin: 0 0 .4rem; }
-    .section-sub { color: var(--muted); margin: 0 0 2rem; max-width: 56ch; }
+    section { padding: 3.2rem 0; }
+    section + section { border-top: 1px solid var(--glass-border); }
+    h2 { font-size: clamp(1.5rem, 4vw, 2.05rem); letter-spacing: -.01em; margin: 0 0 .45rem; }
+    .section-sub { color: var(--muted); margin: 0 0 2rem; max-width: 60ch; }
 
-    .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .grid { display: grid; gap: 1.1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
     .card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 1.4rem; transition: transform .15s ease, border-color .15s ease;
+      background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border); border-radius: var(--radius);
+      box-shadow: var(--shadow), inset 0 1px 0 var(--glass-highlight);
+      padding: 1.5rem; transition: transform .18s ease, border-color .18s ease, background .18s ease;
     }
-    .card:hover { transform: translateY(-3px); border-color: var(--accent); }
-    .card h3 { margin: 0 0 .4rem; font-size: 1.12rem; }
+    .card:hover { transform: translateY(-4px); border-color: rgba(94,234,212,.5); background: var(--glass-strong); }
+    .card h3 { margin: 0 0 .45rem; font-size: 1.12rem; }
     .card p { margin: 0; color: var(--muted); font-size: .96rem; }
 
     pre, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-    pre {
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 1.1rem 1.2rem; overflow-x: auto; font-size: .9rem; line-height: 1.7; margin: 0;
+    .panel {
+      background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border); border-radius: var(--radius);
+      box-shadow: var(--shadow), inset 0 1px 0 var(--glass-highlight);
     }
-    pre .c { color: var(--muted); }
+    pre { padding: 1.2rem 1.3rem; overflow-x: auto; font-size: .9rem; line-height: 1.75; margin: 0; }
+    pre .c { color: #8ea0bd; }
     :not(pre) > code {
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
-      padding: .12em .4em; font-size: .9em;
+      background: rgba(255,255,255,.08); border: 1px solid var(--glass-border); border-radius: 6px;
+      padding: .12em .42em; font-size: .9em;
     }
 
+    .scroll-x { overflow-x: auto; border-radius: var(--radius); }
     table { width: 100%; border-collapse: collapse; font-size: .94rem; }
-    th, td { text-align: left; padding: .7rem .8rem; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { color: var(--text); font-weight: 700; }
+    th, td { text-align: left; padding: .8rem .95rem; border-bottom: 1px solid var(--glass-border); vertical-align: top; }
+    thead th { color: var(--text); font-weight: 700; background: rgba(255,255,255,.05); }
+    tbody tr:last-child td { border-bottom: 0; }
     td { color: var(--muted); }
     td code { color: var(--text); }
-    .scroll-x { overflow-x: auto; }
 
-    ol.safety { margin: 0; padding-left: 1.2rem; }
-    ol.safety li { margin-bottom: .6rem; color: var(--muted); }
+    ol.safety { margin: 0; padding: 1.3rem 1.3rem 1.3rem 2.6rem; }
+    ol.safety li { margin-bottom: .7rem; color: var(--muted); }
+    ol.safety li:last-child { margin-bottom: 0; }
     ol.safety li strong { color: var(--text); font-weight: 700; }
 
-    footer { border-top: 1px solid var(--border); padding: 2.5rem 0 3.5rem; color: var(--muted); font-size: .92rem; }
+    footer { margin-top: 1rem; padding: 2.5rem 0 3.5rem; color: var(--muted); font-size: .92rem; }
+    footer .inner {
+      padding: 1.6rem 1.6rem; border-radius: var(--radius);
+      background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border); box-shadow: inset 0 1px 0 var(--glass-highlight);
+    }
     footer .links { display: flex; flex-wrap: wrap; gap: 1.2rem; margin-bottom: 1rem; }
     footer a { text-decoration: none; }
     footer a:hover { text-decoration: underline; }
 
+    /* hide the inactive language; spans stay inline */
+    [data-lang="en"] .lang-ko { display: none; }
+    [data-lang="ko"] .lang-en { display: none; }
+
+    /* graceful fallback when backdrop-filter is unsupported */
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      header.site, .card, .panel, .btn-ghost, .eyebrow, .install-line, footer .inner { background: #121a2e; }
+    }
     @media (prefers-reduced-motion: reduce) {
       * { scroll-behavior: auto !important; transition: none !important; }
     }
   </style>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
+  <a class="skip" href="#main"><span class="lang-en">Skip to content</span><span class="lang-ko">본문으로 건너뛰기</span></a>
 
-  <div class="wrap">
-    <header class="site">
-      <span class="brand">attaching-to-browser<span class="dot">.</span></span>
-      <nav aria-label="Primary">
-        <a href="#what">What it does</a>
-        <a href="#methods">Attach methods</a>
-        <a href="#start">Quick start</a>
-        <a href="#safety">Safety</a>
-        <a href="https://github.com/cskwork/attach-to-browser-skill">GitHub</a>
-      </nav>
-    </header>
+  <div class="header-shell">
+    <div class="wrap">
+      <header class="site">
+        <span class="brand">attaching-to-browser<span class="dot">.</span></span>
+        <nav aria-label="Primary">
+          <a href="#what"><span class="lang-en">What it does</span><span class="lang-ko">기능</span></a>
+          <a href="#methods"><span class="lang-en">Attach methods</span><span class="lang-ko">연결 방식</span></a>
+          <a href="#start"><span class="lang-en">Quick start</span><span class="lang-ko">빠른 시작</span></a>
+          <a href="#safety"><span class="lang-en">Safety</span><span class="lang-ko">안전 규칙</span></a>
+          <a href="https://github.com/cskwork/attach-to-browser-skill">GitHub</a>
+          <div class="lang-toggle" role="group" aria-label="Language / 언어">
+            <button class="lang-btn" type="button" data-set-lang="en" aria-pressed="true">EN</button>
+            <button class="lang-btn" type="button" data-set-lang="ko" aria-pressed="false">한국어</button>
+          </div>
+        </nav>
+      </header>
+    </div>
   </div>
 
   <main id="main">
     <div class="wrap">
-      <section class="hero" style="border-top: none;">
-        <span class="eyebrow">Claude Code Agent Skill</span>
-        <h1>Drive the user's <em>real</em> logged-in browser.</h1>
-        <p class="lead">A skill that automates an already signed-in Chrome or Edge session with Playwright CLI — reusing cookies, SSO, and 2FA, with safety rules built in.</p>
+      <section class="hero">
+        <span class="eyebrow"><span class="lang-en">Claude Code Agent Skill</span><span class="lang-ko">Claude Code 에이전트 스킬</span></span>
+        <h1>
+          <span class="lang-en">Drive the user's <em>real</em> logged-in browser.</span>
+          <span class="lang-ko">이미 로그인된 <em>실제</em> 브라우저를 그대로 자동화.</span>
+        </h1>
+        <p class="lead">
+          <span class="lang-en">A skill that automates an already signed-in Chrome or Edge session with Playwright CLI — reusing cookies, SSO, and 2FA, with safety rules built in.</span>
+          <span class="lang-ko">Playwright CLI로 이미 로그인된 Chrome·Edge 세션을 자동화하는 스킬 — 쿠키·SSO·2FA를 그대로 재사용하며, 안전 규칙이 내장되어 있습니다.</span>
+        </p>
         <div class="cta">
-          <a class="btn btn-primary" href="https://github.com/cskwork/attach-to-browser-skill">View on GitHub</a>
-          <a class="btn btn-ghost" href="#start">Quick start</a>
+          <a class="btn btn-primary" href="https://github.com/cskwork/attach-to-browser-skill"><span class="lang-en">View on GitHub</span><span class="lang-ko">GitHub에서 보기</span></a>
+          <a class="btn btn-ghost" href="#start"><span class="lang-en">Quick start</span><span class="lang-ko">빠른 시작</span></a>
         </div>
         <div class="install-line"><span class="prompt">$</span> npm install -g @playwright/cli@latest</div>
       </section>
 
       <section id="what">
-        <h2>What it does</h2>
-        <p class="section-sub">Most automation opens a clean, signed-out browser. This skill attaches to the one the user already controls — so tasks behind a login just work.</p>
+        <h2><span class="lang-en">What it does</span><span class="lang-ko">무엇을 하나요</span></h2>
+        <p class="section-sub">
+          <span class="lang-en">Most automation opens a clean, signed-out browser. This skill attaches to the one the user already controls — so tasks behind a login just work.</span>
+          <span class="lang-ko">대부분의 자동화는 로그아웃된 새 브라우저를 엽니다. 이 스킬은 사용자가 이미 사용 중인 브라우저에 연결하므로, 로그인이 필요한 작업도 곧바로 동작합니다.</span>
+        </p>
         <div class="grid">
           <div class="card">
-            <h3>Real session</h3>
-            <p>Attaches to the user's live browser with <code>playwright-cli attach</code>, reusing their cookies, SSO, and 2FA instead of a fresh login.</p>
+            <h3><span class="lang-en">Real session</span><span class="lang-ko">실제 세션</span></h3>
+            <p>
+              <span class="lang-en">Attaches to the user's live browser with <code>playwright-cli attach</code>, reusing their cookies, SSO, and 2FA instead of a fresh login.</span>
+              <span class="lang-ko"><code>playwright-cli attach</code>로 사용자의 실제 브라우저에 연결해, 새로 로그인하지 않고 쿠키·SSO·2FA를 그대로 재사용합니다.</span>
+            </p>
           </div>
           <div class="card">
-            <h3>Safe by default</h3>
-            <p>The agent never types passwords or 2FA, snapshots before acting, and submits nothing without explicit per-target approval.</p>
+            <h3><span class="lang-en">Safe by default</span><span class="lang-ko">기본이 안전</span></h3>
+            <p>
+              <span class="lang-en">The agent never types passwords or 2FA, snapshots before acting, and submits nothing without explicit per-target approval.</span>
+              <span class="lang-ko">에이전트는 비밀번호나 2FA를 입력하지 않고, 행동 전에 스냅샷을 찍으며, 대상별 명시적 승인 없이는 아무것도 제출하지 않습니다.</span>
+            </p>
           </div>
           <div class="card">
-            <h3>Four ways to attach</h3>
-            <p>Channel, CDP endpoint, Playwright server, or browser extension — pick whichever fits the user's setup.</p>
+            <h3><span class="lang-en">Four ways to attach</span><span class="lang-ko">네 가지 연결 방법</span></h3>
+            <p>
+              <span class="lang-en">Channel, CDP endpoint, Playwright server, or browser extension — pick whichever fits the user's setup.</span>
+              <span class="lang-ko">채널, CDP 엔드포인트, Playwright 서버, 브라우저 확장 — 환경에 맞는 방식을 선택하세요.</span>
+            </p>
           </div>
         </div>
       </section>
 
       <section id="methods">
-        <h2 id="methods-heading">Attach methods</h2>
-        <p class="section-sub">Prefer channel attach unless the setup requires another method.</p>
-        <div class="scroll-x">
+        <h2 id="methods-heading"><span class="lang-en">Attach methods</span><span class="lang-ko">연결 방식</span></h2>
+        <p class="section-sub">
+          <span class="lang-en">Prefer channel attach unless the setup requires another method.</span>
+          <span class="lang-ko">특별한 이유가 없다면 채널 연결을 우선 사용하세요.</span>
+        </p>
+        <div class="scroll-x panel">
           <table aria-labelledby="methods-heading">
             <thead>
-              <tr><th scope="col">Method</th><th scope="col">Command</th><th scope="col">When to use</th></tr>
+              <tr>
+                <th scope="col"><span class="lang-en">Method</span><span class="lang-ko">방식</span></th>
+                <th scope="col"><span class="lang-en">Command</span><span class="lang-ko">명령어</span></th>
+                <th scope="col"><span class="lang-en">When to use</span><span class="lang-ko">사용 시점</span></th>
+              </tr>
             </thead>
             <tbody>
-              <tr><td>Channel</td><td><code>attach --cdp=chrome -s=&lt;name&gt;</code></td><td>Default. Normally-launched Chrome/Edge with remote debugging on.</td></tr>
-              <tr><td>CDP endpoint</td><td><code>attach --cdp=http://localhost:9222 -s=&lt;name&gt;</code></td><td>Browser started with <code>--remote-debugging-port=9222</code>.</td></tr>
-              <tr><td>Server endpoint</td><td><code>attach --endpoint=ws://localhost:3000 -s=&lt;name&gt;</code></td><td>Connect to a running Playwright server.</td></tr>
-              <tr><td>Extension</td><td><code>attach --extension -s=&lt;name&gt;</code></td><td>Playwright extension installed. Best for SSO/2FA.</td></tr>
+              <tr>
+                <td><span class="lang-en">Channel</span><span class="lang-ko">채널</span></td>
+                <td><code>attach --cdp=chrome -s=&lt;name&gt;</code></td>
+                <td><span class="lang-en">Default. Normally-launched Chrome/Edge with remote debugging on.</span><span class="lang-ko">기본값. 원격 디버깅이 켜진 일반 실행 Chrome/Edge.</span></td>
+              </tr>
+              <tr>
+                <td><span class="lang-en">CDP endpoint</span><span class="lang-ko">CDP 엔드포인트</span></td>
+                <td><code>attach --cdp=http://localhost:9222 -s=&lt;name&gt;</code></td>
+                <td><span class="lang-en">Browser started with <code>--remote-debugging-port=9222</code>.</span><span class="lang-ko"><code>--remote-debugging-port=9222</code>로 시작한 브라우저.</span></td>
+              </tr>
+              <tr>
+                <td><span class="lang-en">Server endpoint</span><span class="lang-ko">서버 엔드포인트</span></td>
+                <td><code>attach --endpoint=ws://localhost:3000 -s=&lt;name&gt;</code></td>
+                <td><span class="lang-en">Connect to a running Playwright server.</span><span class="lang-ko">실행 중인 Playwright 서버에 연결.</span></td>
+              </tr>
+              <tr>
+                <td><span class="lang-en">Extension</span><span class="lang-ko">확장</span></td>
+                <td><code>attach --extension -s=&lt;name&gt;</code></td>
+                <td><span class="lang-en">Playwright extension installed. Best for SSO/2FA.</span><span class="lang-ko">Playwright 확장 설치 시. SSO/2FA에 가장 적합.</span></td>
+              </tr>
             </tbody>
           </table>
         </div>
       </section>
 
       <section id="start">
-        <h2>Quick start</h2>
-        <p class="section-sub">The session flag is <code>-s=&lt;name&gt;</code> (equals sign, no space). There is no <code>--session</code> long form.</p>
-        <pre><code><span class="c"># 1. In Chrome/Edge: open chrome://inspect/#remote-debugging and enable</span>
-<span class="c">#    "Allow remote debugging for this browser instance". Stay logged in.</span>
+        <h2><span class="lang-en">Quick start</span><span class="lang-ko">빠른 시작</span></h2>
+        <p class="section-sub">
+          <span class="lang-en">The session flag is <code>-s=&lt;name&gt;</code> (equals sign, no space). There is no <code>--session</code> long form.</span>
+          <span class="lang-ko">세션 플래그는 <code>-s=&lt;name&gt;</code> (등호, 공백 없음)입니다. <code>--session</code> 같은 긴 형식은 없습니다.</span>
+        </p>
+        <pre class="panel"><code><span class="lang-en"><span class="c"># 1. In Chrome/Edge: open chrome://inspect/#remote-debugging and enable</span>
+<span class="c">#    "Allow remote debugging for this browser instance". Stay logged in.</span></span><span class="lang-ko"><span class="c"># 1. Chrome/Edge에서 chrome://inspect/#remote-debugging 를 열고</span>
+<span class="c">#    "Allow remote debugging for this browser instance"를 켭니다. 로그인 상태 유지.</span></span>
 
-<span class="c"># 2. Attach, naming the session</span>
+<span class="lang-en"><span class="c"># 2. Attach, naming the session</span></span><span class="lang-ko"><span class="c"># 2. 세션 이름을 지정해 연결</span></span>
 playwright-cli attach --cdp=chrome -s=work
 
-<span class="c"># 3. Operate the attached session — snapshot before you act</span>
+<span class="lang-en"><span class="c"># 3. Operate the attached session — snapshot before you act</span></span><span class="lang-ko"><span class="c"># 3. 연결된 세션 조작 — 행동 전 반드시 스냅샷</span></span>
 playwright-cli -s=work tab-list
 playwright-cli -s=work snapshot
 playwright-cli -s=work goto https://example.com</code></pre>
       </section>
 
       <section id="safety">
-        <h2>Safety model</h2>
-        <p class="section-sub">The skill instructs the agent to stay inside these limits on every site.</p>
-        <ol class="safety">
-          <li><strong>No credentials.</strong> Never ask for passwords, 2FA codes, payment details, or identity documents — the user logs in.</li>
-          <li><strong>Look before acting.</strong> Run <code>snapshot</code> before every <code>click</code> or <code>fill</code>.</li>
-          <li><strong>Draft first.</strong> Show outbound messages, posts, and form submissions before sending.</li>
-          <li><strong>Approval per target.</strong> Never submit, send, upload, purchase, accept, or change account settings without explicit approval for that exact target.</li>
+        <h2><span class="lang-en">Safety model</span><span class="lang-ko">안전 모델</span></h2>
+        <p class="section-sub">
+          <span class="lang-en">The skill instructs the agent to stay inside these limits on every site.</span>
+          <span class="lang-ko">이 스킬은 모든 사이트에서 에이전트가 다음 한계를 지키도록 지시합니다.</span>
+        </p>
+        <ol class="safety panel">
+          <li>
+            <span class="lang-en"><strong>No credentials.</strong> Never ask for passwords, 2FA codes, payment details, or identity documents — the user logs in.</span>
+            <span class="lang-ko"><strong>자격 증명 금지.</strong> 비밀번호·2FA 코드·결제 정보·신분 서류를 요구하지 않습니다 — 로그인은 사용자가 합니다.</span>
+          </li>
+          <li>
+            <span class="lang-en"><strong>Look before acting.</strong> Run <code>snapshot</code> before every <code>click</code> or <code>fill</code>.</span>
+            <span class="lang-ko"><strong>행동 전 확인.</strong> 모든 <code>click</code>·<code>fill</code> 전에 <code>snapshot</code>을 실행합니다.</span>
+          </li>
+          <li>
+            <span class="lang-en"><strong>Draft first.</strong> Show outbound messages, posts, and form submissions before sending.</span>
+            <span class="lang-ko"><strong>먼저 초안.</strong> 보내는 메시지·게시글·폼 제출은 전송 전에 보여줍니다.</span>
+          </li>
+          <li>
+            <span class="lang-en"><strong>Approval per target.</strong> Never submit, send, upload, purchase, accept, or change account settings without explicit approval for that exact target.</span>
+            <span class="lang-ko"><strong>대상별 승인.</strong> 해당 대상에 대한 명시적 승인 없이 제출·전송·업로드·구매·수락·계정 설정 변경을 하지 않습니다.</span>
+          </li>
         </ol>
       </section>
     </div>
@@ -225,14 +368,46 @@ playwright-cli -s=work goto https://example.com</code></pre>
 
   <footer>
     <div class="wrap">
-      <div class="links">
-        <a href="https://github.com/cskwork/attach-to-browser-skill">GitHub repository</a>
-        <a href="https://playwright.dev/agent-cli/commands/attach">Playwright CLI: attach</a>
-        <a href="https://code.claude.com/docs/en/skills">Claude Agent Skills</a>
-        <a href="https://github.com/cskwork/attach-to-browser-skill/blob/main/LICENSE">MIT License</a>
+      <div class="inner">
+        <div class="links">
+          <a href="https://github.com/cskwork/attach-to-browser-skill"><span class="lang-en">GitHub repository</span><span class="lang-ko">GitHub 저장소</span></a>
+          <a href="https://playwright.dev/agent-cli/commands/attach">Playwright CLI: attach</a>
+          <a href="https://code.claude.com/docs/en/skills">Claude Agent Skills</a>
+          <a href="https://github.com/cskwork/attach-to-browser-skill/blob/main/LICENSE"><span class="lang-en">MIT License</span><span class="lang-ko">MIT 라이선스</span></a>
+        </div>
+        <div>
+          <span class="lang-en">Commands verified against the official Playwright CLI docs. Not affiliated with Microsoft or Anthropic.</span>
+          <span class="lang-ko">명령어는 공식 Playwright CLI 문서로 검증했습니다. Microsoft·Anthropic과 무관합니다.</span>
+        </div>
       </div>
-      <div>Commands verified against the official Playwright CLI docs. Not affiliated with Microsoft or Anthropic.</div>
     </div>
   </footer>
+
+  <script>
+    (function () {
+      var KEY = "attbs-lang";
+      var root = document.documentElement;
+      var buttons = document.querySelectorAll("[data-set-lang]");
+
+      function apply(lang) {
+        lang = (lang === "ko") ? "ko" : "en";
+        root.setAttribute("data-lang", lang);
+        root.setAttribute("lang", lang);
+        buttons.forEach(function (b) {
+          b.setAttribute("aria-pressed", String(b.getAttribute("data-set-lang") === lang));
+        });
+        try { localStorage.setItem(KEY, lang); } catch (e) {}
+      }
+
+      var saved;
+      try { saved = localStorage.getItem(KEY); } catch (e) {}
+      var initial = saved || ((navigator.language || "").toLowerCase().indexOf("ko") === 0 ? "ko" : "en");
+      apply(initial);
+
+      buttons.forEach(function (b) {
+        b.addEventListener("click", function () { apply(b.getAttribute("data-set-lang")); });
+      });
+    })();
+  </script>
 </body>
 </html>
