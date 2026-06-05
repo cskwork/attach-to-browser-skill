@@ -31,7 +31,7 @@ The binary is `playwright-cli` (invoke it directly, not via `npx`).
 Channel values for `--cdp=<channel>` / `--extension=<channel>`: `chrome`, `chrome-beta`,
 `chrome-dev`, `chrome-canary`, `msedge`, `msedge-beta`, `msedge-dev`, `msedge-canary`.
 
-Prefer **channel attach** unless the user's setup requires another method.
+Prefer **channel attach** on older Chrome/Edge. But on **Chrome 136+/148 default profiles**, `--cdp=chrome` and the `chrome://inspect` toggle alone routinely fail with `Timeout 30000ms exceeded`: the default profile needs the `--remote-allow-origins=*` relaunch flag AND the toggle TOGETHER (flag = origin allow-list, toggle = opens the gated port). Do NOT loop on `--cdp=chrome` — if attach times out once, go to "Troubleshooting attach failures" below, and prefer the **dedicated debug profile** (step 4) for a deterministic, toggle-free attach.
 
 ## Browser setup (channel / CDP method)
 
@@ -71,7 +71,7 @@ Full command catalog: [reference/commands.md](reference/commands.md).
 
 `attach --cdp=chrome` can fail after a Chrome update even though the browser runs with remote debugging. Work through these in order.
 
-1. **`403 Forbidden` / `Connection rejected` / "Could not connect to chrome".** Chrome 136+ disables remote debugging on the DEFAULT user-data-dir until you opt in. In the target browser open `chrome://inspect/#remote-debugging` and enable **Allow remote debugging for this browser instance** (it shows `Server running at: 127.0.0.1:9222`). This is a user action — ask for it, never bypass it.
+1. **`403 Forbidden` / `Connection rejected` / "Could not connect to chrome".** Chrome 136+ disables remote debugging on the DEFAULT user-data-dir until you opt in. In the target browser open `chrome://inspect/#remote-debugging` and enable **Allow remote debugging for this browser instance**, then wait until it shows `Server running at: 127.0.0.1:9222` (while it reads `starting…` the port is NOT up yet and attach keeps timing out). This is a user action — ask for it, never bypass it. On the default profile this toggle is REQUIRED in ADDITION to the relaunch flag in step 2 — the two together are what make attach work, so do not expect either one alone to be enough.
 
 2. **`Timeout ... exceeded` right after `<ws connecting>`.** The WebSocket upgrades but no CDP data flows because Chrome 111+ rejects DevTools WS connections whose origin is not allow-listed. Relaunch the browser with `--remote-allow-origins=*` (quote it so the shell does not glob `*`). You cannot add this flag to an already-running instance.
 
@@ -85,7 +85,7 @@ Full command catalog: [reference/commands.md](reference/commands.md).
    playwright-cli attach --cdp="$WS" -s=<name>
    ```
 
-4. **Deterministic fallback — dedicated debug profile.** When you cannot toggle/relaunch the user's main browser, start a separate instance with its OWN `--user-data-dir` on a FREE port. A non-default profile is not gated by Chrome 136+, so CDP and `/json` work normally. Note: a fresh profile is NOT logged in, so the user must sign in once.
+4. **Deterministic path (recommended) — dedicated debug profile.** This is the most reliable option and needs NO `chrome://inspect` toggle. Instead of fighting the default-profile gate (flag + toggle, often several rounds), start a separate instance with its OWN `--user-data-dir` on a FREE port (e.g. 9333; 9222 is usually held by the main instance). A non-default profile is not gated by Chrome 136+, so the relaunch flag alone opens CDP and `/json` normally. Note: a fresh profile is NOT logged in, so the user must sign in once (worth it for a one-shot deterministic attach).
 
    ```bash
    open -na "Google Chrome" --args \
