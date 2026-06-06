@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>attaching-to-browser — a Claude skill for Playwright CLI attach</title>
-  <meta name="description" content="A Claude Code Agent Skill that automates a user's real, already-logged-in Chrome or Edge session with Playwright CLI — reusing cookies, SSO, and 2FA, with safety rules built in." />
+  <title>attaching-to-browser — a Claude skill for dev-browser + Playwright CLI attach</title>
+  <meta name="description" content="A Claude Code Agent Skill that automates a user's real, already-logged-in Chrome or Edge session — primary tool dev-browser (auto-discovers the logged-in profile), Playwright CLI as fallback. Reuses cookies, SSO, and 2FA, with safety rules built in." />
   <meta name="theme-color" content="#070b16" />
   <meta property="og:title" content="attaching-to-browser" />
-  <meta property="og:description" content="Drive the user's real logged-in browser with Playwright CLI attach — safely. A Claude Code Agent Skill." />
+  <meta property="og:description" content="Drive the user's real logged-in browser with dev-browser (primary) or Playwright CLI attach — safely. A Claude Code Agent Skill." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://cskwork.github.io/attach-to-browser-skill/" />
   <meta name="twitter:card" content="summary" />
@@ -237,14 +237,14 @@
           <span class="lang-ko">이미 로그인된 <em>실제</em> 브라우저를 그대로 자동화.</span>
         </h1>
         <p class="lead">
-          <span class="lang-en">A skill that automates an already signed-in Chrome or Edge session with Playwright CLI — reusing cookies, SSO, and 2FA, with safety rules built in.</span>
-          <span class="lang-ko">Playwright CLI로 이미 로그인된 Chrome·Edge 세션을 자동화하는 스킬 — 쿠키·SSO·2FA를 그대로 재사용하며, 안전 규칙이 내장되어 있습니다.</span>
+          <span class="lang-en">A skill that automates an already signed-in Chrome or Edge session — primary tool dev-browser, which auto-discovers the logged-in profile for a stable attach (Playwright CLI as fallback). Reuses cookies, SSO, and 2FA, with safety rules built in.</span>
+          <span class="lang-ko">이미 로그인된 Chrome·Edge 세션을 자동화하는 스킬 — 주력 도구는 dev-browser로, 로그인된 프로필을 자동 탐색해 안정적으로 연결합니다(Playwright CLI는 폴백). 쿠키·SSO·2FA를 그대로 재사용하며, 안전 규칙이 내장되어 있습니다.</span>
         </p>
         <div class="cta">
           <a class="btn btn-primary" href="https://github.com/cskwork/attach-to-browser-skill"><span class="lang-en">View on GitHub</span><span class="lang-ko">GitHub에서 보기</span></a>
           <a class="btn btn-ghost" href="#start"><span class="lang-en">Quick start</span><span class="lang-ko">빠른 시작</span></a>
         </div>
-        <div class="install-line"><span class="prompt">$</span> npm install -g @playwright/cli@latest</div>
+        <div class="install-line"><span class="prompt">$</span> npm install -g dev-browser &amp;&amp; dev-browser install</div>
       </section>
 
       <section id="what">
@@ -257,8 +257,8 @@
           <div class="card">
             <h3><span class="lang-en">Real session</span><span class="lang-ko">실제 세션</span></h3>
             <p>
-              <span class="lang-en">Attaches to the user's live browser with <code>playwright-cli attach</code>, reusing their cookies, SSO, and 2FA instead of a fresh login.</span>
-              <span class="lang-ko"><code>playwright-cli attach</code>로 사용자의 실제 브라우저에 연결해, 새로 로그인하지 않고 쿠키·SSO·2FA를 그대로 재사용합니다.</span>
+              <span class="lang-en">Attaches to the user's live browser with <code>dev-browser --connect</code>, reusing their cookies, SSO, and 2FA instead of a fresh login.</span>
+              <span class="lang-ko"><code>dev-browser --connect</code>로 사용자의 실제 브라우저에 연결해, 새로 로그인하지 않고 쿠키·SSO·2FA를 그대로 재사용합니다.</span>
             </p>
           </div>
           <div class="card">
@@ -269,10 +269,10 @@
             </p>
           </div>
           <div class="card">
-            <h3><span class="lang-en">Four ways to attach</span><span class="lang-ko">네 가지 연결 방법</span></h3>
+            <h3><span class="lang-en">Stable auto-discovery</span><span class="lang-ko">안정적 자동 탐색</span></h3>
             <p>
-              <span class="lang-en">Channel, CDP endpoint, Playwright server, or browser extension — pick whichever fits the user's setup.</span>
-              <span class="lang-ko">채널, CDP 엔드포인트, Playwright 서버, 브라우저 확장 — 환경에 맞는 방식을 선택하세요.</span>
+              <span class="lang-en">dev-browser reads the logged-in profile's <code>DevToolsActivePort</code> and builds the exact endpoint itself — no guessing port 9222. Playwright CLI (channel, CDP, server, extension) stays as fallback.</span>
+              <span class="lang-ko">dev-browser가 로그인된 프로필의 <code>DevToolsActivePort</code>를 읽어 정확한 엔드포인트를 직접 구성합니다 — 9222 포트 추측 불필요. Playwright CLI(채널·CDP·서버·확장)는 폴백으로 유지됩니다.</span>
             </p>
           </div>
         </div>
@@ -281,8 +281,8 @@
       <section id="methods">
         <h2 id="methods-heading"><span class="lang-en">Attach methods</span><span class="lang-ko">연결 방식</span></h2>
         <p class="section-sub">
-          <span class="lang-en">Prefer channel attach unless the setup requires another method.</span>
-          <span class="lang-ko">특별한 이유가 없다면 채널 연결을 우선 사용하세요.</span>
+          <span class="lang-en">Use dev-browser first — it auto-discovers the logged-in profile. The Playwright CLI methods below are the fallback when you want a subcommand-driven session.</span>
+          <span class="lang-ko">먼저 dev-browser를 사용하세요 — 로그인된 프로필을 자동 탐색합니다. 아래 Playwright CLI 방식은 서브커맨드 기반 세션이 필요할 때의 폴백입니다.</span>
         </p>
         <div class="scroll-x panel">
           <table aria-labelledby="methods-heading">
@@ -294,6 +294,11 @@
               </tr>
             </thead>
             <tbody>
+              <tr>
+                <td><span class="lang-en">dev-browser <strong>(primary)</strong></span><span class="lang-ko">dev-browser <strong>(주력)</strong></span></td>
+                <td><code>dev-browser --connect</code></td>
+                <td><span class="lang-en">Auto-discovers the logged-in default profile; most stable.</span><span class="lang-ko">로그인된 기본 프로필을 자동 탐색; 가장 안정적.</span></td>
+              </tr>
               <tr>
                 <td><span class="lang-en">Channel</span><span class="lang-ko">채널</span></td>
                 <td><code>attach --cdp=chrome -s=&lt;name&gt;</code></td>
@@ -322,20 +327,27 @@
       <section id="start">
         <h2><span class="lang-en">Quick start</span><span class="lang-ko">빠른 시작</span></h2>
         <p class="section-sub">
-          <span class="lang-en">The session flag is <code>-s=&lt;name&gt;</code> (equals sign, no space). There is no <code>--session</code> long form.</span>
-          <span class="lang-ko">세션 플래그는 <code>-s=&lt;name&gt;</code> (등호, 공백 없음)입니다. <code>--session</code> 같은 긴 형식은 없습니다.</span>
+          <span class="lang-en">Scripts run in a sandboxed QuickJS runtime; <code>--connect</code> auto-discovers the running Chrome — no port to guess.</span>
+          <span class="lang-ko">스크립트는 샌드박스 QuickJS 런타임에서 실행되며, <code>--connect</code>가 실행 중인 Chrome을 자동 탐색합니다 — 포트 추측 불필요.</span>
         </p>
         <pre class="panel"><code><span class="lang-en"><span class="c"># 1. In Chrome/Edge: open chrome://inspect/#remote-debugging and enable</span>
 <span class="c">#    "Allow remote debugging for this browser instance". Stay logged in.</span></span><span class="lang-ko"><span class="c"># 1. Chrome/Edge에서 chrome://inspect/#remote-debugging 를 열고</span>
 <span class="c">#    "Allow remote debugging for this browser instance"를 켭니다. 로그인 상태 유지.</span></span>
 
-<span class="lang-en"><span class="c"># 2. Attach, naming the session</span></span><span class="lang-ko"><span class="c"># 2. 세션 이름을 지정해 연결</span></span>
-playwright-cli attach --cdp=chrome -s=work
+<span class="lang-en"><span class="c"># 2. Connect and list tabs — verify you hit the logged-in profile</span></span><span class="lang-ko"><span class="c"># 2. 연결 후 탭 목록 확인 — 로그인된 프로필인지 검증</span></span>
+dev-browser --connect &lt;&lt;'EOF'
+const tabs = await browser.listPages();
+console.log(JSON.stringify(tabs, null, 2));
+EOF
 
-<span class="lang-en"><span class="c"># 3. Operate the attached session — snapshot before you act</span></span><span class="lang-ko"><span class="c"># 3. 연결된 세션 조작 — 행동 전 반드시 스냅샷</span></span>
-playwright-cli -s=work tab-list
-playwright-cli -s=work snapshot
-playwright-cli -s=work goto https://example.com</code></pre>
+<span class="lang-en"><span class="c"># 3. Operate a page — snapshot before you act</span></span><span class="lang-ko"><span class="c"># 3. 페이지 조작 — 행동 전 반드시 스냅샷</span></span>
+dev-browser --connect &lt;&lt;'EOF'
+const page = await browser.getPage("work");
+await page.goto("https://example.com", { waitUntil: "domcontentloaded" });
+console.log((await page.snapshotForAI()).full);
+EOF
+
+<span class="lang-en"><span class="c"># Fallback (subcommand session): playwright-cli attach --cdp=chrome -s=work</span></span><span class="lang-ko"><span class="c"># 폴백(서브커맨드 세션): playwright-cli attach --cdp=chrome -s=work</span></span></code></pre>
       </section>
 
       <section id="safety">
@@ -350,8 +362,8 @@ playwright-cli -s=work goto https://example.com</code></pre>
             <span class="lang-ko"><strong>자격 증명 금지.</strong> 비밀번호·2FA 코드·결제 정보·신분 서류를 요구하지 않습니다 — 로그인은 사용자가 합니다.</span>
           </li>
           <li>
-            <span class="lang-en"><strong>Look before acting.</strong> Run <code>snapshot</code> before every <code>click</code> or <code>fill</code>.</span>
-            <span class="lang-ko"><strong>행동 전 확인.</strong> 모든 <code>click</code>·<code>fill</code> 전에 <code>snapshot</code>을 실행합니다.</span>
+            <span class="lang-en"><strong>Look before acting.</strong> Capture the page (<code>snapshotForAI</code> / <code>domCua.getVisibleDom</code> in dev-browser, or <code>snapshot</code> in playwright-cli) before every <code>click</code> or <code>fill</code>.</span>
+            <span class="lang-ko"><strong>행동 전 확인.</strong> 모든 <code>click</code>·<code>fill</code> 전에 페이지를 캡처합니다 (dev-browser는 <code>snapshotForAI</code>·<code>domCua.getVisibleDom</code>, playwright-cli는 <code>snapshot</code>).</span>
           </li>
           <li>
             <span class="lang-en"><strong>Draft first.</strong> Show outbound messages, posts, and form submissions before sending.</span>
@@ -371,13 +383,14 @@ playwright-cli -s=work goto https://example.com</code></pre>
       <div class="inner">
         <div class="links">
           <a href="https://github.com/cskwork/attach-to-browser-skill"><span class="lang-en">GitHub repository</span><span class="lang-ko">GitHub 저장소</span></a>
+          <a href="https://github.com/SawyerHood/dev-browser">dev-browser</a>
           <a href="https://playwright.dev/agent-cli/commands/attach">Playwright CLI: attach</a>
           <a href="https://code.claude.com/docs/en/skills">Claude Agent Skills</a>
           <a href="https://github.com/cskwork/attach-to-browser-skill/blob/main/LICENSE"><span class="lang-en">MIT License</span><span class="lang-ko">MIT 라이선스</span></a>
         </div>
         <div>
-          <span class="lang-en">Commands verified against the official Playwright CLI docs. Not affiliated with Microsoft or Anthropic.</span>
-          <span class="lang-ko">명령어는 공식 Playwright CLI 문서로 검증했습니다. Microsoft·Anthropic과 무관합니다.</span>
+          <span class="lang-en">Commands verified against dev-browser and the official Playwright CLI docs. Not affiliated with Microsoft, Google, or Anthropic.</span>
+          <span class="lang-ko">명령어는 dev-browser와 공식 Playwright CLI 문서로 검증했습니다. Microsoft·Google·Anthropic과 무관합니다.</span>
         </div>
       </div>
     </div>
