@@ -60,6 +60,12 @@ playwright-cli -s=work goto https://example.com
 | Server endpoint | `playwright-cli attach --endpoint=ws://localhost:3000 -s=<name>` | Connect to a running Playwright server. |
 | Extension | `playwright-cli attach --extension -s=<name>` | Playwright extension installed. Best for SSO/2FA. |
 
+On **Chrome 136+**, the default profile is gated. The most reliable route is a dedicated debug
+profile launched by the bundled cross-platform helper, which auto-selects a free remote-debugging
+port (reuse / free-port fallback / pinned port) and prints the endpoint to attach to:
+`scripts/launch-debug-chrome.sh` (macOS/Linux) or `scripts/launch-debug-chrome.ps1` (Windows).
+See SKILL.md step 4.
+
 ## Safety model
 
 The skill instructs the agent to:
@@ -76,6 +82,8 @@ The skill instructs the agent to:
 |---|---|
 | `SKILL.md` | The skill: attach workflow, session flag, safe operation, rules. |
 | `reference/commands.md` | Full Playwright CLI command catalog (loaded on demand). |
+| `scripts/launch-debug-chrome.sh` | macOS/Linux launcher: auto-selects a free debug port, then attaches. |
+| `scripts/launch-debug-chrome.ps1` | Windows (PowerShell) launcher: same port logic via `Start-Process`. |
 | `docs/index.html` | Landing page (served via GitHub Pages). |
 
 ## Source of truth

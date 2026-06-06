@@ -85,7 +85,27 @@ Full command catalog: [reference/commands.md](reference/commands.md).
    playwright-cli attach --cdp="$WS" -s=<name>
    ```
 
-4. **Deterministic path (recommended) — dedicated debug profile.** This is the most reliable option and needs NO `chrome://inspect` toggle. Instead of fighting the default-profile gate (flag + toggle, often several rounds), start a separate instance with its OWN `--user-data-dir` on a FREE port (e.g. 9333; 9222 is usually held by the main instance). A non-default profile is not gated by Chrome 136+, so the relaunch flag alone opens CDP and `/json` normally. Note: a fresh profile is NOT logged in, so the user must sign in once (worth it for a one-shot deterministic attach).
+4. **Deterministic path (recommended) — dedicated debug profile.** This is the most reliable option and needs NO `chrome://inspect` toggle. Instead of fighting the default-profile gate (flag + toggle, often several rounds), start a separate instance with its OWN `--user-data-dir` on a free remote-debugging port. A non-default profile is not gated by Chrome 136+, so the relaunch flag alone opens CDP and `/json` normally. Note: a fresh profile is NOT logged in, so the user must sign in once (worth it for a one-shot deterministic attach).
+
+   Use the bundled launcher — it resolves the port for you: it **reuses** the profile if it is already serving CDP, falls back to the next **free** port if the default (9333) is held by another process, and accepts a **pinned** port — erroring out (never silently moving) if that exact port is occupied by a non-CDP process. It launches the browser detached and prints the `webSocketDebuggerUrl`.
+
+   ```bash
+   # macOS / Linux
+   bash scripts/launch-debug-chrome.sh -s=<name>          # auto port (9333, then scan up)
+   bash scripts/launch-debug-chrome.sh -p 9500 -s=<name>  # pin a specific port
+   ```
+
+   ```powershell
+   # Windows (PowerShell)
+   pwsh scripts/launch-debug-chrome.ps1 -Session <name>            # auto port
+   pwsh scripts/launch-debug-chrome.ps1 -Port 9500 -Session <name> # pin a specific port
+   ```
+
+   Extra flags: `-b msedge` / `-Browser msedge` for Edge, `-d` / `-ProfileDir` for a custom profile dir. Omit `-s` / `-Session` to just print `WS=...` and attach yourself.
+
+   **Human-in-the-loop (do not bypass).** The launcher only *opens* the browser and binds a debug port — it never logs in. A person still signs in to the fresh debug profile, and on a default profile a person still flips the `chrome://inspect` "Allow remote debugging" toggle. These are user actions every time; ask for them, wait, and never script or work around them. The launcher also uses an isolated `--user-data-dir`, so it never touches the user's real logged-in default session.
+
+   Manual fallback (no launcher) — 9222 is usually held by the main instance, so use a free port like 9333; if it is taken, pick another:
 
    ```bash
    open -na "Google Chrome" --args \
@@ -95,7 +115,7 @@ Full command catalog: [reference/commands.md](reference/commands.md).
    playwright-cli attach --cdp="$WS" -s=<name>
    ```
 
-   On macOS use `open -na` (launchd-owned) so the browser survives the calling shell; a plain `nohup ... &` child can be reaped when the command returns. On Linux/Windows launch the browser binary directly with the same flags.
+   On macOS use `open -na` (launchd-owned) so the browser survives the calling shell; a plain `nohup ... &` child can be reaped when the command returns. On Linux launch the browser binary directly with the same flags (the `.sh` launcher uses `setsid` for this); on Windows use `Start-Process` (the `.ps1` launcher does this).
 
 Quick diagnosis:
 - `curl -s http://127.0.0.1:9222/json/version` → JSON with `webSocketDebuggerUrl` = healthy; `404` = HTTP discovery off (default profile) but the WS may still work after step 1.
