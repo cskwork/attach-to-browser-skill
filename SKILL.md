@@ -19,6 +19,42 @@ npm install -g @playwright/cli@latest
 
 The binary is `playwright-cli` (invoke it directly, not via `npx`).
 
+## Find the user's logged-in session first
+
+The point of attaching is to reuse the user's EXISTING login — so first find which
+running browser actually holds it. Do this BEFORE picking a method, and do NOT assume the
+port is 9222.
+
+1. Scan every running Chrome/Edge for its debug port and profile:
+
+   ```bash
+   ps aux | grep -iE '[r]emote-debugging-port' \
+     | grep -oE -- '--remote-debugging-port=[0-9]+|--user-data-dir=[^ ]+'
+   ```
+
+   - The `chrome://inspect` "Allow remote debugging" toggle opens a **random high port**
+     (e.g. 55267), not 9222 — read the real port, never hard-code it.
+   - A `--user-data-dir` like `…/chrome-debug-profile` is a **dedicated debug profile**:
+     EMPTY, not logged in. The user's real session is the **default profile**, which
+     typically shows **no** `--user-data-dir` in the listing.
+
+2. For the default profile, get the real port + WS path from its `DevToolsActivePort`
+   file (line 1 = port, line 2 = `/devtools/browser/<GUID>`). `/json/version` returning
+   empty/404 there is NORMAL (HTTP discovery off) — it is NOT a connection failure, so go
+   straight to the file:
+
+   ```bash
+   # macOS (Linux: ~/.config/google-chrome/DevToolsActivePort; Edge: …/Microsoft Edge/…)
+   F="$HOME/Library/Application Support/Google/Chrome/DevToolsActivePort"
+   WS="ws://127.0.0.1:$(sed -n '1p' "$F")$(sed -n '2p' "$F")"
+   playwright-cli attach --cdp="$WS" -s=<name>
+   ```
+
+3. **Verify the session is logged in before any work.** Right after attach, `tab-list` +
+   `snapshot`. A visible "로그인 / Sign in / 회원가입" button or a fresh new-tab page means
+   you hit the WRONG (empty) profile — stop and locate the default one. Only proceed once a
+   logged-in signal (profile/account menu, the user's name, a my-page URL) is present.
+
 ## Choose an attach method
 
 | Method | Command | When to use |
@@ -31,7 +67,7 @@ The binary is `playwright-cli` (invoke it directly, not via `npx`).
 Channel values for `--cdp=<channel>` / `--extension=<channel>`: `chrome`, `chrome-beta`,
 `chrome-dev`, `chrome-canary`, `msedge`, `msedge-beta`, `msedge-dev`, `msedge-canary`.
 
-Prefer **channel attach** on older Chrome/Edge. But on **Chrome 136+/148 default profiles**, `--cdp=chrome` and the `chrome://inspect` toggle alone routinely fail with `Timeout 30000ms exceeded`: the default profile needs the `--remote-allow-origins=*` relaunch flag AND the toggle TOGETHER (flag = origin allow-list, toggle = opens the gated port). Do NOT loop on `--cdp=chrome` — if attach times out once, go to "Troubleshooting attach failures" below, and prefer the **dedicated debug profile** (step 4) for a deterministic, toggle-free attach.
+Prefer **channel attach** on older Chrome/Edge. But on **Chrome 136+/148 default profiles**, `--cdp=chrome` and the `chrome://inspect` toggle alone routinely fail with `Timeout 30000ms exceeded`: the default profile needs the `--remote-allow-origins=*` relaunch flag AND the toggle TOGETHER (flag = origin allow-list, toggle = opens the gated port). Do NOT loop on `--cdp=chrome` — if attach times out once, go to "Troubleshooting attach failures" below. If a fresh login is acceptable, the **dedicated debug profile** (step 4) gives a deterministic, toggle-free attach — but that profile is EMPTY, so when the goal is to reuse the user's EXISTING login, find the default profile first (see "Find the user's logged-in session first").
 
 ## Browser setup (channel / CDP method)
 
@@ -75,13 +111,12 @@ Full command catalog: [reference/commands.md](reference/commands.md).
 
 2. **`Timeout ... exceeded` right after `<ws connecting>`.** The WebSocket upgrades but no CDP data flows because Chrome 111+ rejects DevTools WS connections whose origin is not allow-listed. Relaunch the browser with `--remote-allow-origins=*` (quote it so the shell does not glob `*`). You cannot add this flag to an already-running instance.
 
-3. **`--cdp=chrome` still fails / connects to a bare path.** Channel attach resolves the default profile's `DevToolsActivePort` to the bare `ws://host:9222/devtools/browser` (no GUID), which modern Chrome rejects. Pass the EXPLICIT endpoint instead:
+3. **`--cdp=chrome` still fails / connects to a bare path.** Channel attach resolves the default profile's `DevToolsActivePort` to the bare `ws://host:<port>/devtools/browser` (no GUID), which modern Chrome rejects. Build the EXPLICIT endpoint from the `DevToolsActivePort` file instead — and read the port FROM that file, never assume 9222 (the `chrome://inspect` toggle opens a random high port). The exact commands are under "Find the user's logged-in session first" above; `/json/version` returning empty/404 on the default profile is normal (HTTP discovery off), so fall straight back to the file:
 
    ```bash
-   WS=$(curl -s -m5 http://127.0.0.1:9222/json/version | sed -n 's/.*"webSocketDebuggerUrl": *"\([^"]*\)".*/\1/p')
-   # if /json/version is 404 (HTTP discovery is off on the default profile — this is NORMAL),
-   # build it from line 2 of the profile's DevToolsActivePort file, e.g. on macOS:
-   #   ws://127.0.0.1:9222$(sed -n '2p' "$HOME/Library/Application Support/Google/Chrome/DevToolsActivePort")
+   # default profile: port + WS path both come from DevToolsActivePort
+   F="$HOME/Library/Application Support/Google/Chrome/DevToolsActivePort"
+   WS="ws://127.0.0.1:$(sed -n '1p' "$F")$(sed -n '2p' "$F")"
    playwright-cli attach --cdp="$WS" -s=<name>
    ```
 
