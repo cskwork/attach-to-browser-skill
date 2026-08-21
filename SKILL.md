@@ -1,6 +1,6 @@
 ---
 name: attaching-to-browser
-description: Use when automating the user's already-logged-in Chrome or Edge session — reusing their cookies, SSO, or 2FA — instead of a fresh browser. Primary tool is dev-browser (`dev-browser --connect`); Playwright CLI (`playwright-cli attach`) is the fallback. Triggers on `dev-browser`, `playwright-cli`, CDP attach, or "attach to my open/logged-in browser".
+description: Use when automating the user's already-logged-in Chrome or Edge session — reusing their cookies, SSO, or 2FA — instead of a fresh browser. Triggers on `dev-browser`, `playwright-cli`, CDP attach, or "attach to my open/logged-in browser".
 ---
 
 # Attaching to a Browser
@@ -14,7 +14,7 @@ with the other.
 
 | Tool | Use it for | Operating model |
 |---|---|---|
-| **dev-browser** (`dev-browser --connect`) | **Primary.** The most stable connect to the logged-in DEFAULT profile — it auto-discovers that profile's debug endpoint itself, the step that most often breaks by hand. | One-shot JS scripts (Playwright Page API) piped via heredoc. |
+| **dev-browser** (`dev-browser --connect`) | **Primary.** The most stable connect to the logged-in DEFAULT profile. | One-shot JS scripts (Playwright Page API) piped via heredoc. |
 | **playwright-cli** (`playwright-cli attach`) | Fallback. A stateful named session driven by discrete subcommands; also ships a dedicated-debug-profile launcher. | `attach` once, then `tab-list` / `snapshot` / `click` … |
 
 **Why dev-browser is the more stable connection.** Attaching to the logged-in DEFAULT profile means
@@ -47,9 +47,9 @@ named pages and CDP connections alive across script runs.
 In the target Chrome/Edge, open `chrome://inspect/#remote-debugging` and enable **Allow remote
 debugging for this browser instance**; keep the logged-in browser open. This is a human step every
 time — ask for it, never script it. (Alternatively the user launches Chrome with
-`--remote-debugging-port=9222`.) If `--connect` reports it cannot auto-discover Chrome, the
-browser-side setup in the playwright-cli "Troubleshooting" section still governs — on Chrome 136+ the
-default profile may also need a `--remote-allow-origins=*` relaunch.
+`--remote-debugging-port=9222`.) If `--connect` reports it cannot auto-discover Chrome, work through
+"Troubleshooting attach failures" below before retrying — on Chrome 136+ the default profile may also
+need a `--remote-allow-origins=*` relaunch.
 
 ### Connect and verify the login
 
@@ -107,10 +107,8 @@ Full command + script API surface: [reference/dev-browser.md](reference/dev-brow
 
 ## Fallback: playwright-cli attach
 
-Use this when you want a stateful named session driven by discrete subcommands, or the
-dedicated-debug-profile launcher. dev-browser automates the hardest part below (finding the
-logged-in profile's endpoint); reach here when you need the subcommand model or `--connect` cannot
-discover the browser. Full catalog: [reference/commands.md](reference/commands.md).
+Reach here when you need the subcommand model, the dedicated-debug-profile launcher, or `--connect`
+cannot discover the browser. Full catalog: [reference/commands.md](reference/commands.md).
 
 ### Install
 
@@ -123,8 +121,7 @@ The binary is `playwright-cli` (invoke it directly, not via `npx`).
 ### Find the user's logged-in session first
 
 The point of attaching is to reuse the user's EXISTING login — so first find which
-running browser actually holds it. Do this BEFORE picking a method, and do NOT assume the
-port is 9222.
+running browser actually holds it. Do this BEFORE picking a method.
 
 1. Scan every running Chrome/Edge for its debug port and profile:
 
@@ -168,7 +165,7 @@ port is 9222.
 Channel values for `--cdp=<channel>` / `--extension=<channel>`: `chrome`, `chrome-beta`,
 `chrome-dev`, `chrome-canary`, `msedge`, `msedge-beta`, `msedge-dev`, `msedge-canary`.
 
-Prefer **channel attach** on older Chrome/Edge. But on **Chrome 136+/148 default profiles**, `--cdp=chrome` and the `chrome://inspect` toggle alone routinely fail with `Timeout 30000ms exceeded`: the default profile needs the `--remote-allow-origins=*` relaunch flag AND the toggle TOGETHER (flag = origin allow-list, toggle = opens the gated port). Do NOT loop on `--cdp=chrome` — if attach times out once, go to "Troubleshooting attach failures" below. If a fresh login is acceptable, the **dedicated debug profile** (step 4) gives a deterministic, toggle-free attach — but that profile is EMPTY, so when the goal is to reuse the user's EXISTING login, find the default profile first (see "Find the user's logged-in session first"). When the default-profile gate keeps biting, prefer the dev-browser primary path above — it resolves the default profile's endpoint automatically.
+Prefer **channel attach** on older Chrome/Edge. But on **Chrome 136+/148 default profiles**, `--cdp=chrome` and the `chrome://inspect` toggle alone routinely fail with `Timeout 30000ms exceeded`: the default profile needs the `--remote-allow-origins=*` relaunch flag AND the toggle TOGETHER (flag = origin allow-list, toggle = opens the gated port). Do NOT loop on `--cdp=chrome` — if attach times out once, go to "Troubleshooting attach failures" below. If a fresh login is acceptable, the **dedicated debug profile** (step 4) attaches deterministically instead. When the default-profile gate keeps biting, prefer the dev-browser primary path above.
 
 ### Browser setup (channel / CDP method)
 
@@ -212,17 +209,7 @@ Full command catalog: [reference/commands.md](reference/commands.md).
 
 2. **`Timeout ... exceeded` right after `<ws connecting>`.** The WebSocket upgrades but no CDP data flows because Chrome 111+ rejects DevTools WS connections whose origin is not allow-listed. Relaunch the browser with `--remote-allow-origins=*` (quote it so the shell does not glob `*`). You cannot add this flag to an already-running instance.
 
-3. **`--cdp=chrome` still fails / connects to a bare path.** Channel attach resolves the default profile's `DevToolsActivePort` to the bare `ws://host:<port>/devtools/browser` (no GUID), which modern Chrome rejects. Build the EXPLICIT endpoint from the `DevToolsActivePort` file instead — and read the port FROM that file, never assume 9222 (the `chrome://inspect` toggle opens a random high port). The exact commands are under "Find the user's logged-in session first" above; `/json/version` returning empty/404 on the default profile is normal (HTTP discovery off), so fall straight back to the file:
-
-   ```bash
-   # default profile: port + WS path both come from DevToolsActivePort
-   F="$HOME/Library/Application Support/Google/Chrome/DevToolsActivePort"
-   WS="ws://127.0.0.1:$(sed -n '1p' "$F")$(sed -n '2p' "$F")"
-   playwright-cli attach --cdp="$WS" -s=<name>
-   ```
-
-   (This file-based discovery is exactly what dev-browser `--connect` does automatically — if you
-   are stuck here, the dev-browser primary path is usually the faster fix.)
+3. **`--cdp=chrome` still fails / connects to a bare path.** Channel attach resolves the default profile's `DevToolsActivePort` to the bare `ws://host:<port>/devtools/browser` (no GUID), which modern Chrome rejects. Build the EXPLICIT endpoint instead: run the `DevToolsActivePort` commands in step 2 of "Find the user's logged-in session first" above. If you are stuck here, the dev-browser primary path is usually the faster fix — `--connect` does that same file-based discovery automatically.
 
 4. **Deterministic path (recommended) — dedicated debug profile.** This is the most reliable option and needs NO `chrome://inspect` toggle. Instead of fighting the default-profile gate (flag + toggle, often several rounds), start a separate instance with its OWN `--user-data-dir` on a free remote-debugging port. A non-default profile is not gated by Chrome 136+, so the relaunch flag alone opens CDP and `/json` normally. Note: a fresh profile is NOT logged in, so the user must sign in once (worth it for a one-shot deterministic attach).
 
@@ -230,8 +217,8 @@ Full command catalog: [reference/commands.md](reference/commands.md).
 
    ```bash
    # macOS / Linux
-   bash scripts/launch-debug-chrome.sh -s=<name>          # auto port (9333, then scan up)
-   bash scripts/launch-debug-chrome.sh -p 9500 -s=<name>  # pin a specific port
+   bash scripts/launch-debug-chrome.sh -s <name>          # auto port (9333, then scan up)
+   bash scripts/launch-debug-chrome.sh -p 9500 -s <name>  # pin a specific port
    ```
 
    ```powershell
