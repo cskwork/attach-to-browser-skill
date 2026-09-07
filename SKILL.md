@@ -45,8 +45,7 @@ named pages and CDP connections alive across script runs.
 ### Enable remote debugging (user action — do not bypass)
 
 In the target Chrome/Edge, open `chrome://inspect/#remote-debugging` and enable **Allow remote
-debugging for this browser instance**; keep the logged-in browser open. This is a human step every
-time — ask for it, never script it. (Alternatively the user launches Chrome with
+debugging for this browser instance**; keep the logged-in browser open. If it is not already enabled, ask the user to perform this step; never bypass the browser’s gate. Reuse an already enabled and verified session. (Alternatively the user launches Chrome with
 `--remote-debugging-port=9222`.) If `--connect` reports it cannot auto-discover Chrome, work through
 "Troubleshooting attach failures" below before retrying — on Chrome 136+ the default profile may also
 need a `--remote-allow-origins=*` relaunch.
@@ -94,12 +93,7 @@ Named pages persist across script runs (the daemon keeps them), so you can navig
 act in the next. `browser.newPage()` is anonymous and cleaned up when the script exits. File helpers
 (`saveScreenshot`, `writeFile`, `readFile`) are restricted to `~/.dev-browser/tmp/`.
 
-Optional — pre-approve the command so Claude Code does not prompt each run (safe: scripts are
-sandboxed). Add to `.claude/settings.json` (project) or `~/.claude/settings.json` (global):
-
-```json
-{ "permissions": { "allow": ["Bash(dev-browser *)"] } }
-```
+Use the existing tool permissions. A sandboxed script can still act through the logged-in browser, so do not broaden allowlists merely to avoid prompts.
 
 Full command + script API surface: [reference/dev-browser.md](reference/dev-browser.md).
 
@@ -197,7 +191,7 @@ playwright-cli -s=work goto https://example.com
 1. `tab-list`, then `tab-select` to land on the correct existing tab.
 2. `snapshot` **before** any `click` / `fill` / `type` — never act on an unseen page.
 3. Drive the page: `click`, `fill`, `type`, `goto`, etc.
-4. Manage sessions when done: `list`, `close-all`, `kill-all`, `delete-data`.
+4. When done, close only sessions or pages created for this task. Listing cleanup commands does not authorize closing other sessions or deleting profile data.
 
 Full command catalog: [reference/commands.md](reference/commands.md).
 
@@ -229,7 +223,7 @@ Full command catalog: [reference/commands.md](reference/commands.md).
 
    Extra flags: `-b msedge` / `-Browser msedge` for Edge, `-d` / `-ProfileDir` for a custom profile dir. Omit `-s` / `-Session` to just print `WS=...` and attach yourself.
 
-   **Human-in-the-loop (do not bypass).** The launcher only *opens* the browser and binds a debug port — it never logs in. A person still signs in to the fresh debug profile, and on a default profile a person still flips the `chrome://inspect` "Allow remote debugging" toggle. These are user actions every time; ask for them, wait, and never script or work around them. The launcher also uses an isolated `--user-data-dir`, so it never touches the user's real logged-in default session.
+   **Human-in-the-loop (do not bypass).** The launcher only *opens* the browser and binds a debug port — it never logs in. A person still signs in to the fresh debug profile, and on a default profile a person still flips the `chrome://inspect` "Allow remote debugging" toggle. Ask only for login or the toggle when the needed state is missing; never bypass those gates. Existing verified login/debug state need not be repeated. The launcher also uses an isolated `--user-data-dir`, so it never touches the user's real logged-in default session.
 
    Manual fallback (no launcher) — 9222 is usually held by the main instance, so use a free port like 9333; if it is taken, pick another:
 
@@ -258,4 +252,4 @@ These hold for every attached session, on any site, with EITHER tool.
 3. Work with existing tabs — `browser.listPages()` / `getPage(id)` (dev-browser) or `tab-list` / `tab-select` (playwright-cli); do not blindly open new ones.
 4. Draft any outbound action (message, form submission, post) and show it first.
 5. Never submit, send, upload, purchase, accept, or change account/profile settings without explicit approval for that exact target.
-6. Prefer the least-privileged path, and clean up when finished — close the page, or `delete-data` / `kill-all` the playwright-cli session.
+6. Close only task-owned pages or sessions. Preserve the user’s existing tabs and profile data; `delete-data` or broad session termination requires explicit scope.
